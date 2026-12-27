@@ -35,7 +35,8 @@
 - **Hides the wall**, usually before it is drawn, along with the dark layer behind it.
 - **Unlocks the page**: scrolling, clicking, and content the site had hidden or blurred.
 - **Works by reading the text of the window**, not from a list of sites. It knows English, Turkish, German, French, Spanish, Portuguese, Italian, Dutch and Russian.
-- **Answers ad blocker checks**: requests to a few common ad hosts get an empty, successful reply from inside the browser, so many sites never raise the wall. The extension replies without contacting the ad servers. The userscript steps in only when such a request fails.
+- **Answers ad blocker checks**: requests to a few common ad hosts get an empty, successful reply from inside the browser, so many sites never raise the wall. The extension replies without contacting those servers, the userscript steps in only when such a request fails. Checks that only ask whether some other address answers get the same empty reply when they fail.
+- **Stops redirects to a warning page**: when a page sends itself to an address that names an ad blocker, you stay where you are. Links and buttons you press work as usual.
 - **Has a manual button** (extension only): press the toolbar icon to hide the window in the middle of the screen, whatever it says. Reload the page to bring it back.
 - **Leaves other windows alone** unless you press the button: anything with a sign-in or payment form, cookie notices, and articles about ad blockers.
 
@@ -78,8 +79,10 @@ Pages opened from a Home Screen icon do not run Safari extensions, so open the s
 
 ## Limits
 
-- In Safari, a site with a strict content policy may refuse the part that answers ad blocker checks. Hiding walls still works there.
-- Sites that check other addresses, or check on their own server, still notice an ad blocker. A site that redirects to a separate warning page cannot be fixed.
+- In Safari, a site with a strict content policy may refuse the part that answers ad blocker checks. Hiding walls and stopping redirects do not depend on it.
+- Sites that load a script from an ad host outside the list, or check on their own server, can still notice an ad blocker.
+- A redirect is stopped only if the page itself makes it, its address names an ad blocker, and you have not just clicked or typed. A redirect sent by the server cannot be stopped.
+- Stopping redirects needs a browser with the Navigation API. Older browsers skip that part.
 - It cannot bring back content that the site never sent, or a video that only plays after its ad loads.
 - A site that keeps restoring its wall can win.
 - Walls built into the page itself, instead of floating above it, are not detected.

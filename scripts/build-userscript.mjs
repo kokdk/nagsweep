@@ -25,12 +25,15 @@ writeFileSync(new URL("../userscript/nagsweep.user.js", import.meta.url), `// ==
 GM.addStyle(${JSON.stringify(read("content.css"))});
 
 ${decoy}
+function answerProbes() {
+${read("page.js")}}
+
 // The page's own fetch can only be replaced from a script inside the page. A strict site policy may refuse it.
 const hosts = ${JSON.stringify(hosts)};
 const inject = () => {
   if (!document.documentElement) return setTimeout(inject);
   const script = document.createElement("script");
-  script.textContent = \`(\${decoy})(\${JSON.stringify(hosts)})\`;
+  script.textContent = \`(\${decoy})(\${JSON.stringify(hosts)});(\${answerProbes})()\`;
   document.documentElement.append(script);
   script.remove();
   decoy(hosts);

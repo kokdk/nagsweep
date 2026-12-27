@@ -7,7 +7,7 @@ import { chromium, devices } from "playwright";
 
 const extension = fileURLToPath(new URL("../extension", import.meta.url));
 const userscript = readFileSync(new URL("../userscript/nagsweep.user.js", import.meta.url), "utf8");
-for (const source of ["extension/content.js", "userscript/decoy.js"]) assert(userscript.includes(readFileSync(new URL(`../${source}`, import.meta.url), "utf8")), "userscript is out of date, run: npm run build");
+for (const source of ["extension/content.js", "extension/page.js", "userscript/decoy.js"]) assert(userscript.includes(readFileSync(new URL(`../${source}`, import.meta.url), "utf8")), "userscript is out of date, run: npm run build");
 
 const page = '<div id="site"><main><p>Episode list</p><div style="height:3000px"></div></main></div>';
 const full = "position:fixed;inset:0;z-index:2147483647;background:#111";
@@ -41,9 +41,26 @@ const cases = {
   "article about ad blockers": ["kept", `<main id="w"><article><p>How to disable an ad blocker</p></article></main>`],
 };
 
+// Pages that send themselves somewhere: "stays" means the redirect is stopped, "leaves" means it goes through.
+const other = "http://127.0.0.1:PORT";
+const redirects = {
+  "replace to a warning page": ["stays", page + later('location.replace("/adblock-detected")')],
+  "href to a warning on another site": ["stays", page + later(`location.href = "${other}/disable_adblock.html"`)],
+  "warning named in a parameter": ["stays", page + later('location.assign("/notice?reason=antiadblock")')],
+  "Turkish warning page": ["stays", page + later('location.href = "/reklam-engelleyici-uyarisi"')],
+  "meta refresh to a warning page": ["stays", `<meta http-equiv="refresh" content="0;url=/ad-blocker">${page}`],
+  "redirect that keeps trying": ["stays", page + '<script>setInterval(() => { location.href = "/adblock" }, 50)</script>'],
+  "redirect to another page": ["leaves", page + later('location.href = "/episode-2"')],
+  "redirect to another site": ["leaves", page + later(`location.href = "${other}/episode-2"`)],
+  "similar word": ["leaves", page + later('location.href = "/download-blocks"')],
+  "sign-in that returns to an article": ["leaves", page + later('location.href = "/login?next=/adblock-guide"')],
+  "clicked link to an article": ["leaves", `<a id="go" href="/adblock-guide">Guide</a>${page}`],
+  "clicked button to an article": ["leaves", `<button id="go" onclick="location.href='/adblock-guide'">Guide</button>${page}`],
+};
+
 const server = http.createServer((req, res) => {
   res.setHeader("content-type", "text/html;charset=utf-8");
-  res.end(`<!doctype html><body>${cases[decodeURIComponent(req.url.slice(1))]?.[1] ?? ""}`);
+  res.end(`<!doctype html><body>${({ ...cases, ...redirects })[decodeURIComponent(req.url.slice(1))]?.[1].replaceAll("PORT", server.address().port) ?? ""}`);
 }).listen(0);
 const base = `http://localhost:${server.address().port}/`;
 
@@ -79,6 +96,10 @@ const probe = async (context) => {
       noCors: await ok(fetch(ads, { mode: "no-cors" })),
       head: await ok(fetch("https://securepubads.g.doubleclick.net/tag/js/gpt.js", { method: "HEAD", mode: "no-cors" })),
       cors: await ok(fetch("https://c.amazon-adsystem.com/aax2/apstag.js")),
+      unlisted: await ok(fetch("https://ads.invalid/tag.js", { mode: "no-cors" })),
+      // These two must fail everywhere: a normal request and a cancelled one.
+      normal: await ok(fetch("https://ads.invalid/data.json")),
+      cancelled: await ok(fetch("https://ads.invalid/tag.js", { mode: "no-cors", signal: AbortSignal.abort() })),
     };
   });
   await tab.close();
@@ -87,7 +108,8 @@ const probe = async (context) => {
 const plain = await browser.newContext();
 for (const [target, expected] of [["nothing", false], ["extension", true], ["userscript", true]]) {
   const result = await probe(targets[target] ?? plain);
-  const pass = Object.values(result).every((value) => value === expected);
+  const { normal, cancelled, ...checks } = result;
+  const pass = !normal && !cancelled && Object.values(checks).every((value) => value === expected);
   if (!pass) failed++;
   console.log(`${pass ? "ok   " : "FAIL "} ${target}: ad blocker check ${expected ? "answered" : "fails"} ${JSON.stringify(result)}`);
 }
@@ -112,6 +134,25 @@ for (const [target, context] of Object.entries(targets)) {
       ]);
       if (expected === "swept") assert.deepEqual(state, { visible: false, backdrop: false, readable: true, scroll: 500 });
       if (expected === "kept") assert(state.visible);
+      console.log(`ok    ${target}: ${name}`);
+    } catch (error) {
+      failed++;
+      console.log(`FAIL  ${target}: ${name}: ${error.message}`);
+    }
+    tab.close().catch(() => {});
+  }
+}
+for (const [target, context] of Object.entries({ nothing: plain, ...targets })) {
+  for (const [name, [expected]] of Object.entries(redirects)) {
+    const tab = await context.newPage();
+    try {
+      const start = base + encodeURIComponent(name);
+      await tab.goto(start, { waitUntil: "commit" });
+      await tab.waitForTimeout(150);
+      if (name.startsWith("clicked")) await tab.click("#go");
+      await tab.waitForTimeout(600);
+      const stayed = (await tab.evaluate(() => location.href)) === start;
+      assert.equal(stayed ? "stays" : "leaves", target === "nothing" ? "leaves" : expected);
       console.log(`ok    ${target}: ${name}`);
     } catch (error) {
       failed++;

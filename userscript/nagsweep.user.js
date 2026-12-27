@@ -38,12 +38,37 @@ function decoy(hosts) {
   };
 }
 
+function answerProbes() {
+// Runs inside the page. A "no-cors" request to another site tells the page only whether that site answered,
+// which is how ad blocker checks use it, so a failed one gets an empty answer. Every other request is untouched.
+(() => {
+  const realFetch = window.fetch;
+  const isProbe = (input, init) => {
+    try {
+      const mode = init?.mode ?? input?.mode;
+      return mode === "no-cors" && new URL(input?.url ?? input, document.baseURI).origin !== location.origin;
+    } catch {
+      return false;
+    }
+  };
+  window.fetch = function (input, init) {
+    const reply = realFetch.apply(this, arguments);
+    if (!isProbe(input, init)) return reply;
+    return reply.catch((error) => {
+      const signal = init?.signal ?? input?.signal;
+      if (signal?.aborted || !navigator.onLine) throw error; // cancelled or really offline
+      return new Response("");
+    });
+  };
+})();
+}
+
 // The page's own fetch can only be replaced from a script inside the page. A strict site policy may refuse it.
 const hosts = ["googlesyndication.com","doubleclick.net","amazon-adsystem.com","adservice.google.com"];
 const inject = () => {
   if (!document.documentElement) return setTimeout(inject);
   const script = document.createElement("script");
-  script.textContent = `(${decoy})(${JSON.stringify(hosts)})`;
+  script.textContent = `(${decoy})(${JSON.stringify(hosts)});(${answerProbes})()`;
   document.documentElement.append(script);
   script.remove();
   decoy(hosts);
@@ -188,4 +213,21 @@ new MutationObserver((mutations) => {
   attributeFilter: ["class", "style", "inert", "open", "hidden"],
 });
 addEventListener("load", run); // late CSS may position the wall after its text arrived
+
+// True if the host, path or a parameter names an ad blocker. A parameter that holds an address, like ?next=/page, does not count.
+function namesBlocker(address) {
+  const url = new URL(address);
+  let path = url.pathname;
+  try { path = decodeURIComponent(path); } catch {} // a malformed address stays as it is
+  return [url.hostname, path, ...[...url.searchParams].flat().filter((value) => !value.includes("/"))].some((part) =>
+    TOPIC.test(part.replace(/[^\p{L}\p{N}]+/gu, " ").replace(/(no|anti|disable|detect)(?=ad ?block)/gi, "$1 ")));
+}
+
+// Stops a page that sends itself to an ad blocker warning. Whatever follows a click, a tap or a key press goes through.
+// Browsers without the Navigation API skip this part.
+globalThis.navigation?.addEventListener("navigate", (event) => {
+  if (!event.cancelable || event.userInitiated || event.hashChange || navigator.userActivation?.isActive) return;
+  if (!/^(push|replace)$/.test(event.navigationType) || !/^https?:/.test(event.destination.url)) return;
+  if (namesBlocker(event.destination.url) && !namesBlocker(location.href)) event.preventDefault();
+});
 })();

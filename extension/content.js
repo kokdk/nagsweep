@@ -136,3 +136,20 @@ new MutationObserver((mutations) => {
   attributeFilter: ["class", "style", "inert", "open", "hidden"],
 });
 addEventListener("load", run); // late CSS may position the wall after its text arrived
+
+// True if the host, path or a parameter names an ad blocker. A parameter that holds an address, like ?next=/page, does not count.
+function namesBlocker(address) {
+  const url = new URL(address);
+  let path = url.pathname;
+  try { path = decodeURIComponent(path); } catch {} // a malformed address stays as it is
+  return [url.hostname, path, ...[...url.searchParams].flat().filter((value) => !value.includes("/"))].some((part) =>
+    TOPIC.test(part.replace(/[^\p{L}\p{N}]+/gu, " ").replace(/(no|anti|disable|detect)(?=ad ?block)/gi, "$1 ")));
+}
+
+// Stops a page that sends itself to an ad blocker warning. Whatever follows a click, a tap or a key press goes through.
+// Browsers without the Navigation API skip this part.
+globalThis.navigation?.addEventListener("navigate", (event) => {
+  if (!event.cancelable || event.userInitiated || event.hashChange || navigator.userActivation?.isActive) return;
+  if (!/^(push|replace)$/.test(event.navigationType) || !/^https?:/.test(event.destination.url)) return;
+  if (namesBlocker(event.destination.url) && !namesBlocker(location.href)) event.preventDefault();
+});
