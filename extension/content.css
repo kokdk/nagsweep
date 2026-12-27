@@ -1,0 +1,10 @@
+[data-nagsweep-hide] { display: none !important; }
+[data-nagsweep-show] {
+  visibility: visible !important;
+  pointer-events: auto !important;
+  user-select: auto !important;
+  filter: none !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+html[data-nagsweep-scroll], html[data-nagsweep-scroll] > body { overflow: visible !important; }

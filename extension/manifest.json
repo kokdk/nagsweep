@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "NagSweep",
+  "version": "1.0.0",
+  "description": "Clears full-screen \"turn off your ad blocker\" walls. Collects nothing, sends nothing.",
+  "homepage_url": "https://github.com/kokdk/nagsweep",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js", "manual.js"],
+      "css": ["content.css"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "action": { "default_title": "Hide the window covering this page" },
+  "background": { "service_worker": "background.js", "scripts": ["background.js"] },
+  "permissions": ["declarativeNetRequest"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "declarative_net_request": {
+    "rule_resources": [{ "id": "decoy", "enabled": true, "path": "decoy-rules.json" }]
+  },
+  "web_accessible_resources": [{ "resources": ["decoy.js"], "matches": ["http://*/*", "https://*/*"] }],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "nagsweep@kokdk.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  }
+}
