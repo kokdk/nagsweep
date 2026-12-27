@@ -1,0 +1,7 @@
+{
+  "description": { "message": "Clears full-screen \"turn off your ad blocker\" walls. Collects nothing, sends nothing." },
+  "allSites": { "message": "All sites" },
+  "thisSite": { "message": "This site" },
+  "reload": { "message": "Reload the page to apply" },
+  "hideWindow": { "message": "Hide the window covering this page" }
+}

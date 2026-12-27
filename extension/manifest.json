@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "NagSweep",
-  "version": "27",
-  "description": "Clears full-screen \"turn off your ad blocker\" walls. Collects nothing, sends nothing.",
+  "version": "27.1.0",
+  "description": "__MSG_description__",
+  "default_locale": "en",
   "homepage_url": "https://github.com/kokdk/nagsweep",
   "icons": {
     "16": "icons/16.png",
@@ -10,25 +11,9 @@
     "48": "icons/48.png",
     "128": "icons/128.png"
   },
-  "content_scripts": [
-    {
-      "matches": ["http://*/*", "https://*/*"],
-      "js": ["page.js"],
-      "run_at": "document_start",
-      "all_frames": true,
-      "world": "MAIN"
-    },
-    {
-      "matches": ["http://*/*", "https://*/*"],
-      "js": ["content.js", "manual.js"],
-      "css": ["content.css"],
-      "run_at": "document_start",
-      "all_frames": true
-    }
-  ],
-  "action": { "default_title": "Hide the window covering this page" },
+  "action": { "default_title": "NagSweep", "default_popup": "popup.html" },
   "background": { "service_worker": "background.js", "scripts": ["background.js"] },
-  "permissions": ["declarativeNetRequest"],
+  "permissions": ["declarativeNetRequest", "scripting", "storage"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "declarative_net_request": {
     "rule_resources": [{ "id": "decoy", "enabled": true, "path": "decoy-rules.json" }]

@@ -37,10 +37,19 @@
 - **Works by reading the text of the window**, not from a list of sites. It knows English, Turkish, German, French, Spanish, Portuguese, Italian, Dutch and Russian.
 - **Answers ad blocker checks**: requests to a few common ad hosts get an empty, successful reply from inside the browser, so many sites never raise the wall. The extension replies without contacting those servers, the userscript steps in only when such a request fails. Checks that only ask whether some other address answers get the same empty reply when they fail.
 - **Stops redirects to a warning page**: when a page sends itself to an address that names an ad blocker, you stay where you are. Links and buttons you press work as usual.
-- **Has a manual button** (extension only): press the toolbar icon to hide the window in the middle of the screen, whatever it says. Reload the page to bring it back.
+- **Has switches** (extension only): press the toolbar icon to turn NagSweep on or off for all sites or just for the site you are on. The choice is remembered. The popup is in English and Turkish.
+- **Has a manual button** (extension only): the same popup can hide the window in the middle of the screen, whatever it says. Reload the page to bring it back.
 - **Leaves other windows alone** unless you press the button: anything with a sign-in or payment form, cookie notices, and articles about ad blockers.
 
 It is not an ad blocker: the extension stops ads from those few hosts, and everything else stays. Keep using your own ad blocker or filtering DNS.
+
+## What's new in 27.1.0
+
+- The toolbar icon now opens a small popup instead of hiding a window right away.
+- Two switches in the popup: **All sites** and **This site**. Both are remembered.
+- The popup speaks English and Turkish. It starts in your browser's language, and **TR | EN** changes it.
+- Hiding a window by hand is now a button in the popup.
+- The Safari userscript works as before and has no switches.
 
 ## Install
 
@@ -86,13 +95,14 @@ Pages opened from a Home Screen icon do not run Safari extensions, so open the s
 - It cannot bring back content that the site never sent, or a video that only plays after its ad loads.
 - A site that keeps restoring its wall can win.
 - Walls built into the page itself, instead of floating above it, are not detected.
-- Walls inside a shadow DOM are not detected automatically. Try the toolbar button.
+- Walls inside a shadow DOM are not detected automatically. Try the button in the popup.
+- A switch takes effect when the page is loaded again. Turning off a site covers its subdomains, but not frames it shows from other sites.
 
 Found a site where it fails? Open an issue with the address and the text of the wall.
 
 ## Privacy
 
-NagSweep makes no network requests of its own, stores nothing and has no analytics. The browser warns that it can read data on all websites, because a wall can appear on any of them. The source is a handful of short files in [`extension/`](extension).
+NagSweep makes no network requests of its own and has no analytics. It stores only your switches, the sites you turned off and your language, inside your browser. The browser warns that it can read data on all websites, because a wall can appear on any of them. The source is a handful of short files in [`extension/`](extension).
 
 ## Development
 
@@ -108,7 +118,7 @@ npm test
 | [`extension/`](extension) | The browser extension, load this folder |
 | [`userscript/`](userscript) | The Safari userscript, built from the extension source and `decoy.js` |
 
-Edit the source files, never `nagsweep.user.js` itself. To add a language, add its words to both lists at the top of `extension/content.js` and a case to `test/run.mjs`.
+Edit the source files, never `nagsweep.user.js` itself. The popup texts are in `extension/_locales`. To recognize walls in another language, add its words to both lists at the top of `extension/content.js` and a case to `test/run.mjs`.
 
 ## License
 

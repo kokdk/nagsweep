@@ -2,7 +2,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../extension/${path}`, import.meta.url), "utf8");
-const { name, version, description, homepage_url } = JSON.parse(read("manifest.json"));
+const { name, version, homepage_url } = JSON.parse(read("manifest.json"));
+const description = JSON.parse(read("_locales/en/messages.json")).description.message;
 const hosts = JSON.parse(read("decoy-rules.json"))[0].condition.requestDomains;
 const decoy = readFileSync(new URL("../userscript/decoy.js", import.meta.url), "utf8");
 const url = "https://raw.githubusercontent.com/kokdk/nagsweep/main/userscript/nagsweep.user.js";

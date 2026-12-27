@@ -106,15 +106,20 @@ const probe = async (context) => {
   return result;
 };
 const plain = await browser.newContext();
+// The switches decide which scripts are registered, so wait until the first registration is done.
+const [worker] = targets.extension.serviceWorkers().length ? targets.extension.serviceWorkers() : [await targets.extension.waitForEvent("serviceworker")];
+await worker.evaluate(async () => {
+  while ((await chrome.scripting.getRegisteredContentScripts()).length < 2) await new Promise((done) => setTimeout(done, 50));
+});
+
 for (const [target, expected] of [["nothing", false], ["extension", true], ["userscript", true]]) {
-  const result = await probe(targets[target] ?? plain);
-  const { normal, cancelled, ...checks } = result;
+  const { normal, cancelled, ...checks } = await probe(targets[target] ?? plain);
   const pass = !normal && !cancelled && Object.values(checks).every((value) => value === expected);
   if (!pass) failed++;
-  console.log(`${pass ? "ok   " : "FAIL "} ${target}: ad blocker check ${expected ? "answered" : "fails"} ${JSON.stringify(result)}`);
+  console.log(`${pass ? "ok   " : "FAIL "} ${target}: ad blocker check ${expected ? "answered" : "fails"} ${JSON.stringify(checks)}`);
 }
 
-for (const [target, context] of Object.entries(targets)) {
+const runCases = async (target, context) => {
   for (const [name, [expected]] of Object.entries(cases)) {
     const tab = await context.newPage();
     try {
@@ -141,8 +146,9 @@ for (const [target, context] of Object.entries(targets)) {
     }
     tab.close().catch(() => {});
   }
-}
-for (const [target, context] of Object.entries({ nothing: plain, ...targets })) {
+};
+
+const runRedirects = async (target, context) => {
   for (const [name, [expected]] of Object.entries(redirects)) {
     const tab = await context.newPage();
     try {
@@ -160,22 +166,130 @@ for (const [target, context] of Object.entries({ nothing: plain, ...targets })) 
     }
     tab.close().catch(() => {});
   }
-}
-{
-  const tab = await targets.extension.newPage();
-  await tab.goto(base + encodeURIComponent("cookie notice"));
-  await tab.waitForTimeout(400);
-  const [worker] = targets.extension.serviceWorkers();
-  // Playwright cannot press toolbar buttons, so fire the click event itself.
-  await worker.evaluate(async () => {
-    const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    chrome.action.onClicked.dispatch(active);
+};
+
+// The popup is opened as a tab here, so it is told which tab it belongs to and which language the browser speaks.
+const runPopup = async (context) => {
+  const extensionPage = worker.url().replace("background.js", "popup.html");
+  const open = async (tabUrl, language = "en-US") => {
+    const id = await worker.evaluate(`chrome.tabs.query({}).then((tabs) => tabs.find((tab) => tab.url === ${JSON.stringify(tabUrl)})?.id ?? -1)`);
+    const popup = await context.newPage();
+    await popup.addInitScript({ content: `if (globalThis.chrome?.tabs) {
+      chrome.tabs.query = async () => [{ id: ${id}, url: ${JSON.stringify(tabUrl)} }];
+      chrome.i18n.getUILanguage = () => "${language}";
+      window.close = () => {};
+    }` });
+    await popup.goto(extensionPage);
+    await popup.waitForTimeout(300);
+    return popup;
+  };
+  const read = (popup) => popup.evaluate(() => {
+    const el = (id) => document.getElementById(id);
+    return {
+      all: el("all").checked, here: el("here").checked, hereDisabled: el("here").disabled, hideDisabled: el("hide").disabled,
+      site: el("site").textContent, reload: !el("reload").hidden, label: document.querySelector("[data-text=allSites]").textContent, lang: document.documentElement.lang,
+    };
   });
-  await tab.waitForTimeout(200);
-  const pass = await tab.evaluate(() => w.getClientRects().length === 0);
-  if (!pass) failed++;
-  console.log(`${pass ? "ok   " : "FAIL "} extension: toolbar button hides any window`);
-}
+  const press = async (selector, tabUrl = base) => {
+    const popup = await open(tabUrl);
+    await popup.click(selector);
+    await popup.waitForTimeout(400);
+    const state = await read(popup);
+    await popup.close();
+    return state;
+  };
+  // Whether NagSweep works on a site: the wall is gone and both kinds of ad blocker check are answered.
+  const works = async (origin) => {
+    const tab = await context.newPage();
+    await tab.goto(origin + encodeURIComponent("full-screen wall with locked page"));
+    await tab.waitForTimeout(500);
+    const result = await tab.evaluate(async () => {
+      const ok = (url) => fetch(url, { mode: "no-cors" }).then(() => true, () => false);
+      return [w.getClientRects().length === 0, await ok("https://ads.invalid/tag.js"), await ok("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")];
+    });
+    await tab.close();
+    assert(result.every((value) => value === result[0]), `half on: ${result}`);
+    return result[0];
+  };
+  const text = (lang) => JSON.parse(readFileSync(new URL(`../extension/_locales/${lang}/messages.json`, import.meta.url), "utf8")).allSites.message;
+  const otherSite = base.replace("localhost", "127.0.0.1");
+  const steps = {
+    "starts on, in the browser's language": async () => {
+      for (const [language, lang, label] of [["tr-TR", "tr", text("tr")], ["en-US", "en", text("en")], ["de", "en", text("en")]]) {
+        const popup = await open(base, language);
+        assert.deepEqual(await read(popup), { all: true, here: true, hereDisabled: false, hideDisabled: false, site: "localhost", reload: false, label, lang });
+        await popup.close();
+      }
+    },
+    "language choice is remembered": async () => {
+      assert.equal((await press("[data-lang=tr]")).lang, "tr");
+      const popup = await open(base, "en-US");
+      assert.equal((await read(popup)).label, text("tr"));
+      await popup.close();
+      assert.equal((await press("[data-lang=en]")).label, text("en"));
+    },
+    "this site off": async () => {
+      const state = await press("#here");
+      assert(state.all && !state.here && state.reload && state.hideDisabled);
+      assert.equal(await works(base), false);
+      assert.equal(await works(otherSite), true);
+    },
+    "a second site off": async () => {
+      await press("#here", otherSite);
+      assert.equal(await works(otherSite), false);
+      await press("#here", otherSite);
+      assert.equal(await works(otherSite), true);
+      assert.equal(await works(base), false);
+    },
+    "all sites off, then on again": async () => {
+      const state = await press("#all");
+      assert(!state.all && !state.here && state.hereDisabled && state.hideDisabled);
+      assert.equal(await works(otherSite), false);
+      const popup = await open(base);
+      assert.equal((await read(popup)).all, false);
+      await popup.close();
+      await press("#all");
+      assert.equal(await works(otherSite), true);
+      assert.equal(await works(base), false);
+    },
+    "this site on again": async () => {
+      assert((await press("#here")).here);
+      assert.equal(await works(base), true);
+    },
+    "nothing to switch on a browser page": async () => {
+      const popup = await open("chrome://version/");
+      const state = await read(popup);
+      assert(state.all && !state.here && state.hereDisabled && state.hideDisabled);
+      await popup.close();
+    },
+    "button hides any window": async () => {
+      const tab = await context.newPage();
+      const url = base + encodeURIComponent("cookie notice");
+      await tab.goto(url);
+      await tab.waitForTimeout(400);
+      assert.equal(await tab.evaluate(() => w.getClientRects().length), 1);
+      await press("#hide", url);
+      assert.equal(await tab.evaluate(() => w.getClientRects().length), 0);
+      await tab.close();
+    },
+  };
+  for (const [name, step] of Object.entries(steps)) {
+    try {
+      await step();
+      console.log(`ok    popup: ${name}`);
+    } catch (error) {
+      failed++;
+      console.log(`FAIL  popup: ${name}: ${error.message}`);
+    }
+  }
+};
+
+// The targets do not share anything, so they run side by side.
+await Promise.all([
+  runRedirects("nothing", plain),
+  runCases("userscript", targets.userscript).then(() => runRedirects("userscript", targets.userscript)),
+  runCases("extension", targets.extension).then(() => runRedirects("extension", targets.extension)).then(() => runPopup(targets.extension)),
+]);
 
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);
