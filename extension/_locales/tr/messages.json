@@ -4,5 +4,6 @@
   "allSites": { "message": "Tüm siteler" },
   "thisSite": { "message": "Bu site" },
   "reload": { "message": "Uygulamak için sayfayı yenile" },
-  "hideWindow": { "message": "Sayfayı kaplayan pencereyi gizle" }
+  "hideWindow": { "message": "Sayfayı kaplayan pencereyi gizle" },
+  "privacy": { "message": "NagSweep hiçbir verini toplamaz. Yalnız güncelleme kontrolü için GitHub ile iletişim kurar." }
 }

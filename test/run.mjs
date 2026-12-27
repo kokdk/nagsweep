@@ -197,7 +197,7 @@ const runPopup = async (context) => {
     const el = (id) => document.getElementById(id);
     return {
       all: el("all").checked, here: el("here").checked, hereDisabled: el("here").disabled, hideDisabled: el("hide").disabled,
-      site: el("site").textContent, reload: !el("reload").hidden, label: document.querySelector("[data-text=allSites]").textContent, lang: document.documentElement.lang,
+      site: el("site").textContent, reload: !el("reload").hidden, label: document.querySelector("[data-text=allSites]").textContent, lang: document.documentElement.lang, note: document.querySelector("[data-text=privacy]").textContent,
     };
   });
   const press = async (selector, tabUrl = base) => {
@@ -221,13 +221,13 @@ const runPopup = async (context) => {
     assert(result.every((value) => value === result[0]), `half on: ${result}`);
     return result[0];
   };
-  const text = (lang) => JSON.parse(readFileSync(new URL(`../extension/_locales/${lang}/messages.json`, import.meta.url), "utf8")).allSites.message;
+  const text = (lang, key = "allSites") => JSON.parse(readFileSync(new URL(`../extension/_locales/${lang}/messages.json`, import.meta.url), "utf8"))[key].message;
   const otherSite = base.replace("localhost", "127.0.0.1");
   const steps = {
     "starts on, in the browser's language": async () => {
       for (const [language, lang, label] of [["tr-TR", "tr", text("tr")], ["en-US", "en", text("en")], ["de", "en", text("en")]]) {
         const popup = await open(base, language);
-        assert.deepEqual(await read(popup), { all: true, here: true, hereDisabled: false, hideDisabled: false, site: "localhost", reload: false, label, lang });
+        assert.deepEqual(await read(popup), { all: true, here: true, hereDisabled: false, hideDisabled: false, site: "localhost", reload: false, label, lang, note: text(lang, "privacy") });
         await popup.close();
       }
     },

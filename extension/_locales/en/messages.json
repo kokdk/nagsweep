@@ -4,5 +4,6 @@
   "allSites": { "message": "All sites" },
   "thisSite": { "message": "This site" },
   "reload": { "message": "Reload the page to apply" },
-  "hideWindow": { "message": "Hide the window covering this page" }
+  "hideWindow": { "message": "Hide the window covering this page" },
+  "privacy": { "message": "NagSweep collects none of your data. It contacts GitHub only to check for updates." }
 }

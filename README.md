@@ -47,6 +47,7 @@ It is not an ad blocker: the extension stops ads from those few hosts, and every
 
 - The popup tells you when a newer version is on GitHub and opens the download page with one click. Installing it is still up to you.
 - To know that, the popup asks GitHub for the newest version each time you open it. See [Privacy](#privacy).
+- The popup has a short privacy note, and there is now a [privacy policy](PRIVACY.md).
 
 ## What's new in 27.1.0
 
@@ -106,6 +107,8 @@ Pages opened from a Home Screen icon do not run Safari extensions, so open the s
 Found a site where it fails? Open an issue with the address and the text of the wall.
 
 ## Privacy
+
+The full text is in the [privacy policy](PRIVACY.md). In short:
 
 NagSweep collects no data and has no analytics. The extension makes one network request of its own: each time you open its popup, it asks GitHub's public API for the newest version number. The request holds nothing about you, your settings or the page you are on, but like any web request it shows GitHub your IP address and browser version. Nothing is requested while the popup is closed, and the userscript makes no requests of its own, though a userscript app may look for updates itself.
 
