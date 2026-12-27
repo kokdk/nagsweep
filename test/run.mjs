@@ -171,13 +171,23 @@ const runRedirects = async (target, context) => {
 // The popup is opened as a tab here, so it is told which tab it belongs to and which language the browser speaks.
 const runPopup = async (context) => {
   const extensionPage = worker.url().replace("background.js", "popup.html");
-  const open = async (tabUrl, language = "en-US") => {
+  const current = JSON.parse(readFileSync(new URL("../extension/manifest.json", import.meta.url), "utf8")).version;
+  // GitHub is never asked here. The answer is made up, and the popup's requests to other sites are written down.
+  const open = async (tabUrl, language = "en-US", newest = `{ "tag_name": "${current}" }`, status = 200) => {
     const id = await worker.evaluate(`chrome.tabs.query({}).then((tabs) => tabs.find((tab) => tab.url === ${JSON.stringify(tabUrl)})?.id ?? -1)`);
     const popup = await context.newPage();
     await popup.addInitScript({ content: `if (globalThis.chrome?.tabs) {
       chrome.tabs.query = async () => [{ id: ${id}, url: ${JSON.stringify(tabUrl)} }];
       chrome.i18n.getUILanguage = () => "${language}";
       window.close = () => {};
+      window.requests = [];
+      const realFetch = window.fetch;
+      window.fetch = async (url, init) => {
+        if (!/^https?:/.test(url)) return realFetch(url, init);
+        window.requests.push([url, init]);
+        if (${status} === 0) throw new TypeError("Failed to fetch");
+        return new Response(${JSON.stringify(newest)}, { status: ${status} });
+      };
     }` });
     await popup.goto(extensionPage);
     await popup.waitForTimeout(300);
@@ -255,6 +265,25 @@ const runPopup = async (context) => {
     "this site on again": async () => {
       assert((await press("#here")).here);
       assert.equal(await works(base), true);
+    },
+    "tells about a newer version": async () => {
+      const [major, minor, patch] = current.split(".").map(Number);
+      const older = `${major}.${minor}.${patch - 1}`;
+      const answers = [
+        [`${major}.${minor}.${patch + 1}`], [`v${major}.${minor + 10}`], [`${major + 1}`],
+        [current, ""], [older, ""], [`${major}`, ""], ["nightly", ""], [`${major + 1}`, "", 403], [`${major + 1}`, "", 0],
+      ];
+      for (const [tag, shown = tag.replace("v", ""), status = 200] of answers) {
+        const popup = await open(base, "en-US", JSON.stringify({ tag_name: tag }), status);
+        const { hidden, version, href, requests } = await popup.evaluate(() => {
+          const link = document.getElementById("update");
+          return { hidden: link.hidden, version: document.getElementById("version").textContent, href: link.href, requests: window.requests };
+        });
+        assert.deepEqual({ hidden, version }, { hidden: shown === "", version: shown }, `${tag} ${status}`);
+        assert.equal(href, "https://github.com/kokdk/nagsweep/releases/latest");
+        assert.deepEqual(requests, [["https://api.github.com/repos/kokdk/nagsweep/releases/latest", { credentials: "omit", referrerPolicy: "no-referrer" }]]);
+        await popup.close();
+      }
     },
     "nothing to switch on a browser page": async () => {
       const popup = await open("chrome://version/");

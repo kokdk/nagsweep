@@ -43,6 +43,11 @@
 
 It is not an ad blocker: the extension stops ads from those few hosts, and everything else stays. Keep using your own ad blocker or filtering DNS.
 
+## What's new in 27.1.1
+
+- The popup tells you when a newer version is on GitHub and opens the download page with one click. Installing it is still up to you.
+- To know that, the popup asks GitHub for the newest version each time you open it. See [Privacy](#privacy).
+
 ## What's new in 27.1.0
 
 - The toolbar icon now opens a small popup instead of hiding a window right away.
@@ -102,7 +107,9 @@ Found a site where it fails? Open an issue with the address and the text of the 
 
 ## Privacy
 
-NagSweep makes no network requests of its own and has no analytics. It stores only your switches, the sites you turned off and your language, inside your browser. The browser warns that it can read data on all websites, because a wall can appear on any of them. The source is a handful of short files in [`extension/`](extension).
+NagSweep collects no data and has no analytics. The extension makes one network request of its own: each time you open its popup, it asks GitHub's public API for the newest version number. The request holds nothing about you, your settings or the page you are on, but like any web request it shows GitHub your IP address and browser version. Nothing is requested while the popup is closed, and the userscript makes no requests of its own, though a userscript app may look for updates itself.
+
+NagSweep stores only your switches, the sites you turned off and your language, inside your browser. The browser warns that it can read data on all websites, because a wall can appear on any of them. The source is a handful of short files in [`extension/`](extension).
 
 ## Development
 

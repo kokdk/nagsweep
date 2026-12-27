@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "NagSweep",
-  "version": "27.1.0",
+  "version": "27.1.1",
   "description": "__MSG_description__",
   "default_locale": "en",
   "homepage_url": "https://github.com/kokdk/nagsweep",

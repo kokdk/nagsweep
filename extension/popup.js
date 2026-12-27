@@ -56,5 +56,24 @@ for (const button of document.querySelectorAll("[data-lang]")) {
   });
 }
 
+// Asks GitHub for the newest release, only while the popup is open. Nothing about the user or the page is in the request.
+async function checkForUpdate() {
+  const answer = await fetch("https://api.github.com/repos/kokdk/nagsweep/releases/latest", { credentials: "omit", referrerPolicy: "no-referrer" });
+  if (!answer.ok) return;
+  const [, newest] = /^v?(\d+(?:\.\d+)*)$/.exec((await answer.json()).tag_name) ?? [];
+  if (!newest || !isNewer(newest, chrome.runtime.getManifest().version)) return;
+  $("version").textContent = newest;
+  $("update").hidden = false;
+}
+
+function isNewer(a, b) {
+  const [x, y] = [a, b].map((version) => version.split(".").map(Number));
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+  }
+  return false;
+}
+
 render();
 await translate();
+checkForUpdate().catch(() => {}); // offline or refused, try again next time

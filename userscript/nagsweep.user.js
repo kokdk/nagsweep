@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         NagSweep
 // @namespace    https://github.com/kokdk/nagsweep
-// @description  Clears full-screen "turn off your ad blocker" walls. Collects nothing, sends nothing.
-// @version      27.1.0
+// @description  Clears full-screen "turn off your ad blocker" walls. Collects no data.
+// @version      27.1.1
 // @license      AGPL-3.0-only
 // @match        *://*/*
 // @run-at       document-start

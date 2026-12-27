@@ -1,5 +1,6 @@
 {
-  "description": { "message": "Clears full-screen \"turn off your ad blocker\" walls. Collects nothing, sends nothing." },
+  "description": { "message": "Clears full-screen \"turn off your ad blocker\" walls. Collects no data." },
+  "update": { "message": "Update available, open the download page:" },
   "allSites": { "message": "All sites" },
   "thisSite": { "message": "This site" },
   "reload": { "message": "Reload the page to apply" },

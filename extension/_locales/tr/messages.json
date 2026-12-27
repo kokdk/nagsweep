@@ -1,5 +1,6 @@
 {
-  "description": { "message": "Ekranı kaplayan \"reklam engelleyicini kapat\" uyarılarını kaldırır. Hiçbir veri toplamaz ve göndermez." },
+  "description": { "message": "Ekranı kaplayan \"reklam engelleyicini kapat\" uyarılarını kaldırır. Hiçbir veri toplamaz." },
+  "update": { "message": "Güncelleme var, indirme sayfasını aç:" },
   "allSites": { "message": "Tüm siteler" },
   "thisSite": { "message": "Bu site" },
   "reload": { "message": "Uygulamak için sayfayı yenile" },
